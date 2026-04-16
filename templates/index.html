@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stock Market Insights Bot</title>
+  <link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="logo">📈</div>
+    <div>
+      <h1>Stock Market Insights Bot</h1>
+      <p>Live data from Alpha Vantage · AI by Groq</p>
+    </div>
+  </div>
+
+  <div class="live-bar" id="liveBar">
+    <span class="live-dot"></span> Live Market Data
+  </div>
+
+  <div class="chips">
+    <button onclick="ask('What is Apple AAPL stock price right now?')">AAPL live price</button>
+    <button onclick="ask('Show me Tesla TSLA stock data')">TSLA live price</button>
+    <button onclick="ask('What is NVIDIA NVDA stock price?')">NVDA live price</button>
+    <button onclick="ask('Give me Microsoft MSFT stock analysis')">MSFT analysis</button>
+    <button onclick="ask('What is Amazon AMZN stock price today?')">AMZN price</button>
+    <button onclick="ask('Should I buy Google GOOGL stock?')">GOOGL outlook</button>
+  </div>
+
+  <div class="chat-box" id="chatBox">
+    <div class="msg bot">
+      <div class="avatar">SI</div>
+      <div class="bubble">
+        Hello! I am your <strong>Stock Market Insights Bot</strong>
+        with <span class="green">LIVE</span> data from Alpha Vantage
+        and AI powered by Groq. Ask me about any stock and I will
+        fetch real current prices for you!
+      </div>
+    </div>
+  </div>
+
+  <div class="input-row">
+    <input id="userInput" type="text"
+           placeholder="e.g. What is Apple stock price right now?"/>
+    <button id="sendBtn" onclick="sendMessage()">Send</button>
+  </div>
+
+  <p class="disclaimer">
+    Live data from Alpha Vantage. For educational purposes only.
+    Not financial advice.
+  </p>
+
+</div>
+
+<script>
+  const chatBox = document.getElementById('chatBox');
+  const userInput = document.getElementById('userInput');
+  const sendBtn = document.getElementById('sendBtn');
+
+  function appendMessage(role, text, stockData) {
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+
+    const av = document.createElement('div');
+    av.className = 'avatar';
+    av.textContent = role === 'bot' ? 'SI' : 'You';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (stockData && role === 'bot') {
+      const change = parseFloat(stockData.change);
+      const changeClass = change >= 0 ? 'up' : 'dn';
+      bubble.innerHTML += `
+        <div class="stock-card">
+          <div class="stock-header">
+            <span class="stock-sym">${stockData.symbol}</span>
+            <span class="stock-price">$${parseFloat(stockData.price).toFixed(2)}</span>
+          </div>
+          <div class="stock-change ${changeClass}">
+            ${change >= 0 ? '▲' : '▼'} ${stockData.change} (${stockData.change_percent})
+          </div>
+          <div class="stock-meta">
+            H: $${parseFloat(stockData.high).toFixed(2)} &nbsp;
+            L: $${parseFloat(stockData.low).toFixed(2)} &nbsp;
+            Vol: ${parseInt(stockData.volume).toLocaleString()}
+          </div>
+        </div>`;
+    }
+
+    bubble.innerHTML += text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>');
+
+    div.appendChild(av);
+    div.appendChild(bubble);
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function showLoading() {
+    const div = document.createElement('div');
+    div.className = 'msg bot';
+    div.id = 'loading';
+    div.innerHTML = `
+      <div class="avatar">SI</div>
+      <div class="bubble">
+        Fetching live market data
+        <span class="dot">.</span>
+        <span class="dot">.</span>
+        <span class="dot">.</span>
+      </div>`;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function removeLoading() {
+    const l = document.getElementById('loading');
+    if (l) l.remove();
+  }
+
+  async function sendMessage(text) {
+    const msg = text || userInput.value.trim();
+    if (!msg) return;
+
+    userInput.value = '';
+    sendBtn.disabled = true;
+    appendMessage('user', msg, null);
+    showLoading();
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message: msg})
+      });
+      const data = await res.json();
+      removeLoading();
+
+      if (data.reply) {
+        appendMessage('bot', data.reply, data.stock_data);
+      } else {
+        appendMessage('bot', 'Error: ' + (data.error || 'Unknown error'), null);
+      }
+    } catch (e) {
+      removeLoading();
+      appendMessage('bot', 'Connection error. Please try again.', null);
+    }
+
+    sendBtn.disabled = false;
+    userInput.focus();
+  }
+
+  function ask(q) { sendMessage(q); }
+
+  userInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendMessage();
+  });
+</script>
+</body>
+</html>
